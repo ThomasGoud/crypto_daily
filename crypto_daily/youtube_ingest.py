@@ -284,13 +284,17 @@ def download_subtitle_text(video_url: str, video_id_hint: Optional[str] = None) 
     if vid:
         p = cached_sub_path(vid)
         if p.exists():
-            try: return p.read_text(encoding="utf-8")
-            except Exception: pass
+            try:
+                logger.info(f"[subtitles] Cache utilisé pour {vid} ({video_url})")
+                return p.read_text(encoding="utf-8")
+            except Exception:
+                logger.warning(f"[subtitles] Erreur lecture cache pour {vid}, tentative téléchargement...")
         t0 = time.perf_counter()
         text = fast_caption_text(vid)
         if text:
             try: p.write_text(text, encoding="utf-8")
             except Exception: pass
+            logger.info(f"[subtitles] Sous-titres téléchargés pour {vid} en {time.perf_counter() - t0:.2f}s ({video_url})")
             return text
     try:
         ydl = get_ydl()
@@ -388,7 +392,7 @@ def compose_daily_bundle(docs: List[VideoDoc], bundle_date: dt.date, out_dir: Pa
             writer.writerow([d.channel_name, d.channel_id, d.published, d.title, d.video_url, int(d.is_short), d.video_id or "", len(d.transcript or "")])
 
     txt_path = out_dir / f"daily_{bundle_date.isoformat()}.txt"
-    global_name = out_dir / "all_outputs.txt"
+    global_name = out_dir / f"all_outputs_{bundle_date.isoformat()}.txt"
     header = f"""### GPT DAILY CRYPTO ANALYSIS PACK — {bundle_date.isoformat()}
 
 INSTRUCTIONS FOR GPT (adapted for medium-term crypto trading, focus on BTC/ETH/SOL, low-risk):
@@ -437,6 +441,17 @@ TRANSCRIPT:
             f.write(block)
 
     return {"jsonl": jsonl_path, "csv": meta_path, "txt": txt_path}
+
+# ---------- Timedtext fast path ----------
+
+
+# Utility to remove the subtitle pause cache file
+def remove_sub_pause_file():
+    try:
+        if _SUB_PAUSE_FILE.exists():
+            _SUB_PAUSE_FILE.unlink()
+    except Exception as e:
+        logger.warning(f"Could not remove subtitle pause file: {e}")
 
 def build_doc_for_entry(channel_name: str, channel_id: str, entry: Dict[str, Any], since_dt: Optional[dt.datetime], days: Optional[int]) -> Optional[VideoDoc]:
     pub_parsed = entry.get("published_parsed") or entry.get("updated_parsed")

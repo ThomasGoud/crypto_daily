@@ -26,7 +26,6 @@ DEFAULT_CHANNELS = [
     {"name": "Cryptoast Academy",   "handle_or_id": "@cryptoastacademy"},
     {"name": "Hasheur",           "handle_or_id": "@Hasheur"},
     {"name": "Journal du Coin",   "handle_or_id": "@JournalduCoinFR"},
-    {"name": "Cryptoast",         "handle_or_id": "@cryptoastacademy"},
     {"name": "CTO Larsson",       "handle_or_id": "@CTOLARSSON"},
     {"name": "Coin Bureau",       "handle_or_id": "@CoinBureau"},
     {"name": "Benjamin Cowen",    "handle_or_id": "@intothecryptoverse"},

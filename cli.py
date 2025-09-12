@@ -3,7 +3,7 @@
 
 import argparse, datetime as dt, json, logging, time
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import List, Dict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from crypto_daily.config import (
@@ -11,7 +11,7 @@ from crypto_daily.config import (
 )
 from crypto_daily.utils import ensure_dirs, logger
 from crypto_daily.youtube_ingest import (
-    preload_handle_overrides, resolve_channel_id, channel_rss_url, fetch_feed_entries,
+    preload_handle_overrides, resolve_channel_id, channel_rss_url, fetch_feed_entries, remove_sub_pause_file,
     split_and_limit_entries, build_doc_for_entry, compose_daily_bundle, validate_channels, VideoDoc
 )
 from crypto_daily.orchestrator import run_daily_metrics_and_orders
@@ -23,7 +23,7 @@ def main():
     parser.add_argument("--per-channel", type=int, default=10, help="Max LONG videos per channel (Shorts non-limités)")
     parser.add_argument("--channels-file", type=str, default=None, help="Optional JSON file with custom channels list")
     parser.add_argument("--outdir", type=str, default="out", help="Output directory")
-    parser.add_argument("--workers", type=int, default=2, help="Threads pour sous-titres (I/O)")
+    parser.add_argument("--workers", type=int, default=1, help="Threads pour sous-titres (I/O)")
     parser.add_argument("--timeout", type=int, default=20, help="Délai réseau (sec) pour RSS/HTTP")
     parser.add_argument("--log-level", default="INFO", choices=["DEBUG","INFO","WARNING","ERROR"], help="Niveau de logs")
     parser.add_argument("--handle-cache", type=str, default=None, help="JSON mapping {@handle: UC...} to preload the handle cache")
@@ -37,6 +37,7 @@ def main():
     global OUT_DIR
     OUT_DIR = Path(args.outdir)
     ensure_dirs()
+    remove_sub_pause_file()
 
     # Chaînes
     channels = DEFAULT_CHANNELS
@@ -134,8 +135,9 @@ def main():
         except Exception as e:
             logger.error("run_daily_metrics_and_orders failed: %s", e)
 
-        # Concaténer tous les .csv (hors meta/) + daily_*.txt dans all_outputs.txt
-        global_output_path = day_outdir / "all_outputs.txt"
+
+        # Concaténer tous les .csv (hors meta/) + daily_*.txt dans out/all_outputs_YYYY-MM-DD.txt
+        global_output_path = Path(args.outdir) / f"all_outputs_{day}.txt"
         with open(global_output_path, "w", encoding="utf-8") as global_out:
             # Inclure tous les .csv sauf ceux dans meta/
             for f in sorted(day_outdir.glob("*.csv")):
@@ -158,6 +160,12 @@ def main():
                 except Exception as e:
                     logger.error(f"Erreur lors de la lecture de {f}: {e}")
         logger.info(f"[global] Fichier concaténé: {global_output_path}")
+
+        # Nettoyer le fichier de cache de pause sous-titres si tout s'est bien passé
+        try:
+            remove_sub_pause_file()
+        except Exception as e:
+            logger.warning(f"Impossible de supprimer le fichier .sub_pause: {e}")
 
         all_docs.extend(day_docs)
 
