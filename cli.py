@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import argparse, datetime as dt, json, logging, time
+from tqdm import tqdm
 from pathlib import Path
 from typing import List, Dict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -60,15 +61,16 @@ def main():
         days_range = args.days
     dates_to_process = [start_date + dt.timedelta(days=i) for i in range(days_range)]
 
-    for day in dates_to_process:
+    for day_idx, day in enumerate(tqdm(dates_to_process, desc="Jours à traiter", unit="jour"), 1):
         logger.info(f"Traitement du jour : {day}")
         day_docs: List[VideoDoc] = []
         # Convertir day (date) en datetime à minuit UTC
         day_dt = dt.datetime.combine(day, dt.time.min, tzinfo=dt.timezone.utc)
         # Ingest pour la journée
-        for ch in channels:
+        for ch_idx, ch in enumerate(channels, 1):
             name = ch.get("name") or ch.get("handle_or_id")
             handle_or_id = ch.get("handle_or_id")
+            tqdm.write(f"[Jour {day_idx}/{len(dates_to_process)}] [Chaine {ch_idx}/{len(channels)}] {name}")
             try:
                 cid = resolve_channel_id(handle_or_id)
                 rss = channel_rss_url(handle_or_id)
@@ -96,7 +98,9 @@ def main():
                 kept_count = 0
                 t0 = time.perf_counter()
                 with ThreadPoolExecutor(max_workers=args.workers) as ex:
-                    for e in shorts + longs_kept:
+                    videos = shorts + longs_kept
+                    for vid_idx, e in enumerate(videos, 1):
+                        tqdm.write(f"[Jour {day_idx}/{len(dates_to_process)}][Chaine {ch_idx}/{len(channels)}][Vidéo {vid_idx}/{len(videos)}] {name}")
                         futures.append(ex.submit(build_doc_for_entry, name, cid, e, day_dt, 1))
                     for fut in as_completed(futures):
                         doc = fut.result()
