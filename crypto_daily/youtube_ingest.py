@@ -388,24 +388,32 @@ def compose_daily_bundle(docs: List[VideoDoc], bundle_date: dt.date, out_dir: Pa
             writer.writerow([d.channel_name, d.channel_id, d.published, d.title, d.video_url, int(d.is_short), d.video_id or "", len(d.transcript or "")])
 
     txt_path = out_dir / f"daily_{bundle_date.isoformat()}.txt"
+    global_name = out_dir / "all_outputs.txt"
     header = f"""### GPT DAILY CRYPTO ANALYSIS PACK — {bundle_date.isoformat()}
 
-INSTRUCTIONS FOR GPT (execute all steps):
-1) Summarize the market across sources (macro: Fed/CPI/PPI/DXY/indices; crypto: BTC/ETH/SOL/BNB/XRP/ALTS (major alts top 10)).
-2) Extract the 2–3 **key levels** per asset (supports/resistances, liquidity, CME gaps) with numbers.
-3) Generate **trade templates** (Binance) for each scenario:
-   • Breakout: stop-market entry above trigger, stop-loss below retest, TP1/TP2.
-   • Breakdown: inverse.
-4) Cross-source **coherence score** (0–100): do the creators agree on direction, levels, and macro drivers?
-5) Flag **disagreements or red flags** (e.g., hype vs data; ETF flows contradictions; macro mismatch).
-6) Output a short **action plan** (what to watch today + levels that confirm/invalidate).
+INSTRUCTIONS FOR GPT (adapted for medium-term crypto trading, focus on BTC/ETH/SOL, low-risk):
+1) Summarize the market and macro context (Fed, indices, flows, open interest, ETF inflows, etc.) for the day **{bundle_date.isoformat()}**.
+2) Compare today's trend to previous days (if provided: list all files used for context, e.g. {global_name}).
+3) Extract the 2–3 **key levels** per asset (BTC, ETH, SOL) and indicate if the trend is up, down, or neutral vs. previous days.
+4) Generate **trade suggestions** (Binance, swing/mid-term):
+   • When to open/close positions (long/short/hold) for each asset, with triggers and invalidation levels.
+   • Take into account the user's current portfolio (ask for it if not provided).
+5) Evaluate the **coherence** between YouTube creators and with market indicators (flows, open interest, ETF, macro). Is the consensus strong or are there divergences?
+6) Assess the **reliability** of the signals: are YouTube opinions confirmed by market data? Are there red flags or hype?
+7) Output a short **action plan**: what to watch, what would confirm/invalidate the trend, and what to do with open positions.
 
 FORMAT:
-- Start with a 6-line executive summary.
-- Then “Key Levels” table.
-- Then “Orders (Binance templates)” section.
-- Then “Coherence & Divergences”.
-- Finish with “Action Plan (Today)”.
+- Start with a 6-line executive summary (trend, risk, consensus, reliability, action, warning).
+- Then “Key Levels” table (BTC, ETH, SOL).
+- Then “Trade Suggestions” (open/close/hold, triggers, invalidation, size suggestion if possible).
+- Then “Coherence & Divergences” (YouTube vs. market, consensus score, reliability).
+- Finish with “Action Plan (Today)” and a reminder to ask the user for their current portfolio if not provided.
+
+CONTEXT:
+- Date: {bundle_date.isoformat()}
+- Fichier global: {global_name}
+- Pour une analyse multi-jours, lister les fichiers utilisés et comparer la tendance.
+- Si tu n’as pas le portefeuille de l’utilisateur, demande-le explicitement (BTC, ETH, SOL, stablecoins, etc.).
 
 SOURCES INCLUDED BELOW (each block has metadata).
 
