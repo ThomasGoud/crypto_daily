@@ -21,6 +21,9 @@ REQUEST_TIMEOUT = 20  # sera overridé par les args
 DEFAULT_CHANNELS = [
     {"name": "Cryptolize",        "handle_or_id": "@Cryptolyze"},
     {"name": "Crypto Le Trone",   "handle_or_id": "@CryptoLeTrone"},
+    {"name": "Lexa Moon Crypto",   "handle_or_id": "@lexa_moon_crypto"},
+    {"name": "Julien Roman",   "handle_or_id": "@JulienRoman"},
+    {"name": "Cryptoast Academy",   "handle_or_id": "@cryptoastacademy"},
     {"name": "Hasheur",           "handle_or_id": "@Hasheur"},
     {"name": "Journal du Coin",   "handle_or_id": "@JournalduCoinFR"},
     {"name": "Cryptoast",         "handle_or_id": "@cryptoastacademy"},

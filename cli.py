@@ -93,10 +93,24 @@ def main():
         logger.warning("No documents collected. Try increasing --days or check channel handles/IDs.")
         return
 
+
     paths = compose_daily_bundle(all_docs, today, Path(args.outdir))
     logger.info("[bundle] Wrote:")
     for k, p in paths.items():
         logger.info("  - %s: %s", k, p)
+
+    # Concaténer le contenu de tous les fichiers de sortie dans un fichier global
+    global_output_path = Path(args.outdir) / "all_outputs.txt"
+    with open(global_output_path, "w", encoding="utf-8") as global_out:
+        for k, p in paths.items():
+            try:
+                with open(p, "r", encoding="utf-8") as f:
+                    global_out.write(f"===== {k}: {p} =====\n")
+                    global_out.write(f.read())
+                    global_out.write("\n\n")
+            except Exception as e:
+                logger.error(f"Erreur lors de la lecture de {p}: {e}")
+    logger.info(f"[global] Fichier concaténé: {global_output_path}")
 
     # Metrics + Orders
     try:
