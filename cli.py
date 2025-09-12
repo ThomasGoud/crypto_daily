@@ -23,10 +23,11 @@ def main():
     parser.add_argument("--per-channel", type=int, default=10, help="Max LONG videos per channel (Shorts non-limités)")
     parser.add_argument("--channels-file", type=str, default=None, help="Optional JSON file with custom channels list")
     parser.add_argument("--outdir", type=str, default="out", help="Output directory")
-    parser.add_argument("--workers", type=int, default=4, help="Threads pour sous-titres (I/O)")
+    parser.add_argument("--workers", type=int, default=2, help="Threads pour sous-titres (I/O)")
     parser.add_argument("--timeout", type=int, default=20, help="Délai réseau (sec) pour RSS/HTTP")
     parser.add_argument("--log-level", default="INFO", choices=["DEBUG","INFO","WARNING","ERROR"], help="Niveau de logs")
     parser.add_argument("--handle-cache", type=str, default=None, help="JSON mapping {@handle: UC...} to preload the handle cache")
+    parser.add_argument("--sleep-subtitles", type=float, default=0.5, help="Pause (en secondes) entre chaque récupération de sous-titres pour éviter le rate limit YouTube (ex: 1.0)")
     args = parser.parse_args()
 
     # Réglages simples
@@ -73,20 +74,45 @@ def main():
                 rss = channel_rss_url(handle_or_id)
                 feed_entries = fetch_feed_entries(rss)
                 shorts, longs_kept = split_and_limit_entries(feed_entries, args.per_channel, day_dt, 1)
+                # Filtrage strict sur la journée
+                day_dt_end = day_dt + dt.timedelta(days=1)
+                def is_in_day(entry):
+                    pub = entry.get("published_parsed") or entry.get("updated_parsed")
+                    if pub:
+                        published = dt.datetime(*pub[:6], tzinfo=dt.timezone.utc)
+                    else:
+                        published = None
+                        try:
+                            published = dateparser.parse(entry.get("published") or entry.get("updated")).astimezone(dt.timezone.utc)
+                        except Exception:
+                            pass
+                    return published and (day_dt <= published < day_dt_end)
+                shorts = [e for e in shorts if is_in_day(e)]
+                longs_kept = [e for e in longs_kept if is_in_day(e)]
                 total_planned = len(shorts) + len(longs_kept)
                 logger.info("Processing channel: %s (%s) — shorts=%d, longs_kept=%d (planned=%d)", name, cid, len(shorts), len(longs_kept), total_planned)
 
                 futures = []
                 kept_count = 0
                 t0 = time.perf_counter()
-                with ThreadPoolExecutor(max_workers=args.workers) as ex:
+                # Si --sleep-subtitles > 0, on ne parallélise pas les sous-titres pour éviter le rate limit
+                if args.sleep_subtitles > 0:
                     for e in shorts + longs_kept:
-                        futures.append(ex.submit(build_doc_for_entry, name, cid, e, day_dt, 1))
-                    for fut in as_completed(futures):
-                        doc = fut.result()
+                        doc = build_doc_for_entry(name, cid, e, day_dt, 1)
                         if doc:
                             day_docs.append(doc)
                             kept_count += 1
+                        if args.sleep_subtitles > 0:
+                            time.sleep(args.sleep_subtitles)
+                else:
+                    with ThreadPoolExecutor(max_workers=args.workers) as ex:
+                        for e in shorts + longs_kept:
+                            futures.append(ex.submit(build_doc_for_entry, name, cid, e, day_dt, 1))
+                        for fut in as_completed(futures):
+                            doc = fut.result()
+                            if doc:
+                                day_docs.append(doc)
+                                kept_count += 1
                 logger.info("  %s: kept %d video(s) in %.2fs", name, kept_count, time.perf_counter() - t0)
             except Exception as ex:
                 logger.error("Channel '%s' failed: %s", name, ex)
