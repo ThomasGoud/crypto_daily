@@ -27,7 +27,6 @@ def main():
     parser.add_argument("--timeout", type=int, default=20, help="Délai réseau (sec) pour RSS/HTTP")
     parser.add_argument("--log-level", default="INFO", choices=["DEBUG","INFO","WARNING","ERROR"], help="Niveau de logs")
     parser.add_argument("--handle-cache", type=str, default=None, help="JSON mapping {@handle: UC...} to preload the handle cache")
-    parser.add_argument("--sleep-subtitles", type=float, default=0.5, help="Pause (en secondes) entre chaque récupération de sous-titres pour éviter le rate limit YouTube (ex: 1.0)")
     args = parser.parse_args()
 
     # Réglages simples
@@ -95,24 +94,14 @@ def main():
                 futures = []
                 kept_count = 0
                 t0 = time.perf_counter()
-                # Si --sleep-subtitles > 0, on ne parallélise pas les sous-titres pour éviter le rate limit
-                if args.sleep_subtitles > 0:
+                with ThreadPoolExecutor(max_workers=args.workers) as ex:
                     for e in shorts + longs_kept:
-                        doc = build_doc_for_entry(name, cid, e, day_dt, 1)
+                        futures.append(ex.submit(build_doc_for_entry, name, cid, e, day_dt, 1))
+                    for fut in as_completed(futures):
+                        doc = fut.result()
                         if doc:
                             day_docs.append(doc)
                             kept_count += 1
-                        if args.sleep_subtitles > 0:
-                            time.sleep(args.sleep_subtitles)
-                else:
-                    with ThreadPoolExecutor(max_workers=args.workers) as ex:
-                        for e in shorts + longs_kept:
-                            futures.append(ex.submit(build_doc_for_entry, name, cid, e, day_dt, 1))
-                        for fut in as_completed(futures):
-                            doc = fut.result()
-                            if doc:
-                                day_docs.append(doc)
-                                kept_count += 1
                 logger.info("  %s: kept %d video(s) in %.2fs", name, kept_count, time.perf_counter() - t0)
             except Exception as ex:
                 logger.error("Channel '%s' failed: %s", name, ex)

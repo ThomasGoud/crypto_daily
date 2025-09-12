@@ -1,6 +1,8 @@
 import datetime as dt
 import xml.etree.ElementTree as ET
 import json, re, time, logging
+import threading
+import os
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import List, Optional, Dict, Any, Tuple
@@ -260,7 +262,24 @@ def get_ydl():
 def cached_sub_path(video_id: str) -> Path:
     return CACHE_DIR / f"{video_id}.txt"
 
+_SUB_PAUSE_FILE = Path(CACHE_DIR) / ".sub_pause"
+_SUB_PAUSE_LOCK = threading.Lock()
+def get_sub_pause() -> float:
+    if _SUB_PAUSE_FILE.exists():
+        try:
+            return float(_SUB_PAUSE_FILE.read_text().strip())
+        except Exception:
+            return 0.0
+    return 0.0
+def set_sub_pause(val: float):
+    with _SUB_PAUSE_LOCK:
+        _SUB_PAUSE_FILE.write_text(str(val))
+
 def download_subtitle_text(video_url: str, video_id_hint: Optional[str] = None) -> Optional[str]:
+    pause = get_sub_pause()
+    if pause > 0:
+        logger.info(f"[subtitles] Pause {pause:.2f}s avant récupération sous-titres pour {video_url}")
+        time.sleep(pause)
     vid = video_id_hint or get_video_id_from_link(video_url)
     if vid:
         p = cached_sub_path(vid)
@@ -295,9 +314,21 @@ def download_subtitle_text(video_url: str, video_id_hint: Optional[str] = None) 
         if vid:
             try: cached_sub_path(vid).write_text(text, encoding="utf-8")
             except Exception: pass
+        # Succès, on peut réduire la pause si elle était élevée
+        if pause > 0.5:
+            new_pause = max(0.5, pause * 0.7)
+            set_sub_pause(new_pause)
+            logger.info(f"[subtitles] Succès, pause sous-titres réduite à {new_pause:.2f}s")
         return text
     except Exception as e:
-        logger.warning("yt-dlp fallback failed for %s: %s", video_url, e); return None
+        msg = str(e)
+        logger.warning("yt-dlp fallback failed for %s: %s", video_url, e)
+        # Si 429 détecté, on augmente la pause
+        if "429" in msg or "too many requests" in msg.lower():
+            new_pause = min(30.0, get_sub_pause() * 2 + 1.0)
+            set_sub_pause(new_pause)
+            logger.warning(f"[subtitles] 429 détecté, pause sous-titres augmentée à {new_pause:.2f}s")
+        return None
 
 def fast_caption_text(video_id: str) -> Optional[str]:
     tracks = list_available_captions(video_id)
