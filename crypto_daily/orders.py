@@ -56,16 +56,17 @@ def build_orders_for_symbol(symbol: str, levels: List[float], mkt: Dict[str, Any
             o["reason"] += " | Macro risk"
     return orders
 
-def write_orders(bundle_date, orders: List[Dict[str, Any]]) -> Tuple[Path, Path]:
-    csv_path = OUT_DIR / "orders_today.csv"
-    delta_path = OUT_DIR / "orders_delta.txt"
+def write_orders(bundle_date, orders: List[Dict[str, Any]], out_dir: Path) -> Tuple[Path, Path]:
+    csv_path = out_dir / "orders_today.csv"
+    delta_path = out_dir / "orders_delta.txt"
     header = ["date","symbol","side","type","trigger","entry","sl","tp1","tp2","size","reason","carry"]
     prev_lines = []
     if csv_path.exists():
         prev_lines = [ln.strip().split(";") for ln in csv_path.read_text(encoding="utf-8").splitlines()[1:]]
     if not csv_path.exists():
         csv_path.write_text(";".join(header)+"\n", encoding="utf-8")
-    with open(csv_path, "a", encoding="utf-8") as f:
+        with open(csv_path, "w", encoding="utf-8") as f:
+            f.write(";".join(header)+"\n")
         for o in orders:
             f.write(";".join([
                 bundle_date.isoformat(), o["symbol"], o["side"], o["type"],

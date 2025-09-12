@@ -1,4 +1,5 @@
 from typing import List, Dict, Any, Optional, Tuple
+from pathlib import Path
 from .utils import request_with_backoff, logger
 from .config import OUT_DIR, ASSETS
 
@@ -86,12 +87,12 @@ def derivs_metrics_for_symbol(symbol: str) -> Dict[str, Any]:
     return {"symbol": symbol, "funding": funding, "funding_ts": ts, "perp_basis": basis}
 
 # Writes
-def write_market_daily(bundle_date, rows: List[Dict[str, Any]]):
-    p = OUT_DIR / "market_daily.csv"
+def write_market_daily(bundle_date, rows: List[Dict[str, Any]], out_dir: Path):
+    p = out_dir / "market_daily.csv"
     header = ["date","symbol","close","d1_pct","atr1h14","range_ratio","above_ma20","above_ma50"]
     p.parent.mkdir(parents=True, exist_ok=True)
-    if not p.exists(): p.write_text(";".join(header)+"\n", encoding="utf-8")
-    with open(p, "a", encoding="utf-8") as f:
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(";".join(header)+"\n")
         for r in rows:
             f.write(";".join([
                 bundle_date.isoformat(), r.get("symbol",""),
@@ -100,11 +101,11 @@ def write_market_daily(bundle_date, rows: List[Dict[str, Any]]):
             ]) + "\n")
     return p
 
-def write_derivs_daily(bundle_date, rows: List[Dict[str, Any]]):
-    p = OUT_DIR / "derivs_daily.csv"
+def write_derivs_daily(bundle_date, rows: List[Dict[str, Any]], out_dir: Path):
+    p = out_dir / "derivs_daily.csv"
     header = ["date","symbol","funding","perp_basis"]
-    if not p.exists(): p.write_text(";".join(header)+"\n", encoding="utf-8")
-    with open(p, "a", encoding="utf-8") as f:
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(";".join(header)+"\n")
         for r in rows:
             f.write(";".join([
                 bundle_date.isoformat(), r.get("symbol",""),

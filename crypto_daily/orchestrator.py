@@ -16,20 +16,22 @@ def run_daily_metrics_and_orders(all_docs, bundle_date: dt.date) -> None:
     for sym, gid in ASSETS:
         mkt_rows.append(market_metrics_for_symbol(sym, gid))
         der_rows.append(derivs_metrics_for_symbol(sym))
-    write_market_daily(bundle_date, mkt_rows)
-    write_derivs_daily(bundle_date, der_rows)
+    from pathlib import Path
+    out_dir = Path(OUT_DIR) / str(bundle_date)
+    write_market_daily(bundle_date, mkt_rows, out_dir)
+    write_derivs_daily(bundle_date, der_rows, out_dir)
 
     # 2) Flows
     flows = {}
     flows.update(read_manual_etf_flows(bundle_date))
     flows.update(stablecoin_supply_changes())
-    write_flows_daily(bundle_date, flows)
+    write_flows_daily(bundle_date, flows, out_dir)
 
     # 3) Macro & News
     macro = macro_today(bundle_date)
     news = fetch_news_headlines(max_items=30)
     write_macro_daily(bundle_date, macro)
-    write_news_daily(bundle_date, news)
+    write_news_daily(bundle_date, news, out_dir)
 
     # 4) Niveaux depuis transcripts
     levels_map = extract_levels_from_docs(all_docs)
@@ -42,6 +44,6 @@ def run_daily_metrics_and_orders(all_docs, bundle_date: dt.date) -> None:
         levels = levels_map.get(sym, [])
         orders += build_orders_for_symbol(sym, levels, mkt_by_sym.get(sym, {}), der_by_sym.get(sym, {}), macro)
 
-    csv_path, delta_path = write_orders(bundle_date, orders)
+    csv_path, delta_path = write_orders(bundle_date, orders, out_dir)
     logger.info("Orders written: %s", csv_path)
     logger.info("Orders delta: %s", delta_path)

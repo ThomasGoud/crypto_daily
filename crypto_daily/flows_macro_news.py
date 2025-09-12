@@ -1,5 +1,6 @@
 import json
 from typing import Dict, Any, List
+from pathlib import Path
 import feedparser
 from .config import META_DIR, OUT_DIR, NEWS_FEEDS, MACRO_EVENTS_MANUAL
 from .utils import logger
@@ -69,11 +70,11 @@ def fetch_news_headlines(max_items: int = 30) -> List[Dict[str, Any]]:
     return items[:max_items]
 
 # Writers
-def write_flows_daily(bundle_date, flows: Dict[str, Any]):
-    p = OUT_DIR / "flows_daily.csv"
+def write_flows_daily(bundle_date, flows: Dict[str, Any], out_dir: Path):
+    p = out_dir / "flows_daily.csv"
     header = ["date","btc_etf_flow","eth_etf_flow","usdt_supply","usdt_supply_delta_pct","usdc_supply","usdc_supply_delta_pct"]
-    if not p.exists(): p.write_text(";".join(header)+"\n", encoding="utf-8")
-    with open(p, "a", encoding="utf-8") as f:
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(";".join(header)+"\n")
         f.write(";".join([
             bundle_date.isoformat(),
             str(flows.get("btc_etf_flow","")), str(flows.get("eth_etf_flow","")),
@@ -87,11 +88,11 @@ def write_macro_daily(bundle_date, data: Dict[str, Any]):
     p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return p
 
-def write_news_daily(bundle_date, items: List[Dict[str, Any]]):
-    p = OUT_DIR / "news_daily.csv"
+def write_news_daily(bundle_date, items: List[Dict[str, Any]], out_dir: Path):
+    p = out_dir / "news_daily.csv"
     header = ["date","time","source","title","link"]
-    if not p.exists(): p.write_text(";".join(header)+"\n", encoding="utf-8")
-    with open(p, "a", encoding="utf-8") as f:
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(";".join(header)+"\n")
         for it in items:
             f.write(";".join([
                 bundle_date.isoformat(),
